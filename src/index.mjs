@@ -131,10 +131,74 @@ function formatDate(date) {
   return date;
 }
 
+function easternDate(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function mondayGames(games) {
+  return games.filter((game) => {
+    if (game.weekday) return game.weekday.toLowerCase() === 'monday';
+    if (!game.gameday) return false;
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' })
+      .format(new Date(`${game.gameday}T12:00:00Z`)).toLowerCase() === 'monday';
+  });
+}
+
+function selectMondayNightGames(games, now = new Date()) {
+  const today = easternDate(now);
+  const mondaySchedule = mondayGames(games);
+  const currentDateGames = mondaySchedule.filter((game) => game.gameday === today);
+  if (currentDateGames.length) return currentDateGames;
+
+  const upcoming = mondaySchedule.filter((game) => game.gameday > today).sort((a, b) => a.gameday.localeCompare(b.gameday));
+  if (upcoming.length) return mondaySchedule.filter((game) => game.gameday === upcoming[0].gameday);
+
+  const completed = mondaySchedule.filter((game) => game.gameday <= today && game.away_score !== null && game.home_score !== null)
+    .sort((a, b) => b.gameday.localeCompare(a.gameday));
+  if (!completed.length) return [];
+  return mondaySchedule.filter((game) => game.gameday === completed[0].gameday);
+}
+
+function formatMondayNight(snapshot, now = new Date()) {
+  const games = selectMondayNightGames(snapshot.games ?? [], now);
+  if (!games.length) return 'No Monday Night Football matchup is listed in the current schedule.';
+
+  const today = easternDate(now);
+  const date = games[0].gameday;
+  const heading = date === today
+    ? 'Monday Night Football'
+    : date > today ? 'Next Monday Night Football' : 'Most recent Monday Night Football';
+  const lines = [`${heading} — ${formatDate(date)}`];
+  for (const game of games) {
+    if (game.away_score !== null && game.home_score !== null) {
+      lines.push(`Final: ${game.away_team} ${game.away_score}–${game.home_score} ${game.home_team}`);
+    } else {
+      lines.push(`${game.away_team} at ${game.home_team}`);
+    }
+  }
+  const first = games[0];
+  lines.push('', `Team view: /scores ${first.away_team} or /scores ${first.home_team}.`);
+  lines.push('', `Source: ${SOURCE_LABEL}. Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
+  return lines.join('\n');
+}
+
+function formatHelp(snapshot, now = new Date()) {
+  const games = snapshot ? selectMondayNightGames(snapshot.games ?? [], now) : [];
+  const teamExamples = games.length
+    ? `For a team view, try /scores ${games[0].away_team} or /scores ${games[0].home_team}.`
+    : 'For a team view, try /scores WAS (replace WAS with any team code).';
+  return `Touchdown Tales spotlights Monday Night Football. Try /scores for the featured matchup. ${teamExamples} Scores are posted results, not live play-by-play.`;
+}
+
 function formatScores(snapshot, team, now = new Date()) {
+  if (!team) return formatMondayNight(snapshot, now);
   const games = teamFilter(snapshot.games ?? [], team);
   if (!games) return 'Use a 2–3 letter NFL team code, for example /scores WAS.';
-  const today = now.toISOString().slice(0, 10);
+  const today = easternDate(now);
   const completed = games
     .filter((game) => game.away_score !== null && game.home_score !== null && game.gameday <= today)
     .sort((a, b) => `${b.gameday}${String(b.week).padStart(2, '0')}`.localeCompare(`${a.gameday}${String(a.week).padStart(2, '0')}`))
@@ -145,7 +209,7 @@ function formatScores(snapshot, team, now = new Date()) {
     .sort((a, b) => `${a.gameday}${String(a.week).padStart(2, '0')}`.localeCompare(`${b.gameday}${String(b.week).padStart(2, '0')}`))
     .slice(0, 4);
 
-  const lines = [team ? `${team.toUpperCase()} — recent and upcoming` : 'NFL — recent and upcoming'];
+  const lines = [`${team.toUpperCase()} — recent and upcoming`];
   if (completed.length) {
     lines.push('', 'Final scores:');
     for (const game of completed) {
@@ -255,11 +319,11 @@ async function handleTelegram(request, env) {
   if (!chatId || !text) return jsonResponse({ ok: true, ignored: true });
 
   const command = text.match(/^\/(start|help|scores|schedule)(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z]{2,3}))?\s*$/i);
+  const snapshot = await readSnapshot(env.SCHEDULES);
   let reply;
   if (!command || command[1].toLowerCase() === 'start' || command[1].toLowerCase() === 'help') {
-    reply = 'Touchdown Tales gives sourced NFL schedules and posted final scores. Try /scores or /scores WAS. Scores are not live play-by-play.';
+    reply = formatHelp(snapshot);
   } else {
-    const snapshot = await readSnapshot(env.SCHEDULES);
     reply = snapshot
       ? formatScores(snapshot, command[2] ?? null)
       : 'Schedule data is not loaded yet. Please try again shortly.';

@@ -151,3 +151,50 @@ test('schedule refresh aborts a stalled upstream request', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+const mondaySnapshot = {
+  season: 2026,
+  fetchedAt: '2026-09-28T12:00:00.000Z',
+  games: [
+    { game_id: 'sunday', week: 3, gameday: '2026-09-27', weekday: 'Sunday', away_team: 'SEA', away_score: 31, home_team: 'WAS', home_score: 33 },
+    { game_id: 'mnf-current', week: 3, gameday: '2026-09-28', weekday: 'Monday', away_team: 'PHI', away_score: null, home_team: 'CHI', home_score: null },
+    { game_id: 'mnf-next', week: 4, gameday: '2026-10-05', weekday: 'Monday', away_team: 'ATL', away_score: null, home_team: 'NO', home_score: null },
+  ],
+};
+
+test('generic /scores spotlights tonight’s Monday Night game, then the next Monday game', () => {
+  assert.equal(typeof loaded.formatScores, 'function');
+  const tonight = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-28T12:00:00-04:00'));
+  assert.match(tonight, /Monday Night Football/);
+  assert.match(tonight, /PHI at CHI/);
+  assert.doesNotMatch(tonight, /SEA.*WAS/);
+
+  const nextWeek = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-29T12:00:00-04:00'));
+  assert.match(nextWeek, /ATL at NO/);
+  assert.doesNotMatch(nextWeek, /PHI at CHI/);
+});
+
+test('/start explains the generic Monday Night spotlight and gives its team codes', async () => {
+  const originalFetch = globalThis.fetch;
+  let telegramRequest;
+  globalThis.fetch = async (url, options) => {
+    telegramRequest = { url: String(url), body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  try {
+    await worker.fetch(new Request('https://bot.example/telegram', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
+      body: JSON.stringify({ message: { chat: { id: 123 }, text: '/start' } }),
+    }), {
+      TELEGRAM_WEBHOOK_SECRET: 'test-secret',
+      TELEGRAM_BOT_TOKEN: 'test-token',
+      SCHEDULES: new MemoryKV({ latest: JSON.stringify(mondaySnapshot) }),
+    });
+    assert.match(telegramRequest.body.text, /Monday Night Football/);
+    assert.match(telegramRequest.body.text, /\/scores PHI/);
+    assert.match(telegramRequest.body.text, /\/scores CHI/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
