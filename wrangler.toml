@@ -1,0 +1,14 @@
+name = "touchdowntalesbot"
+main = "src/index.mjs"
+compatibility_date = "2026-09-28"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "SCHEDULES"
+id = "08c99d3259bb4d559c584fb41f495da5"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true
