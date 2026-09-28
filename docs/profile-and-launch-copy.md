@@ -66,6 +66,12 @@ Do not publish until written data-rights clearance is in hand.[2][7]
 - These sources do not provide blanket clearance for this bot's public redistribution.[2][7]
 - Before a public launch, get written confirmation from the relevant dataset maintainer/rights holder or switch to a feed whose terms expressly allow this use.[2][7]
 
+### Rights inquiry draft — not sent
+
+> Hello — I’m building a free, general-interest Telegram bot, @touchdowntalesbot, that shows NFL schedules and posted final scores. Its prototype reads schedule/final-score fields from the nflverse schedule release.[5] The bot caches the current season and refreshes periodically. May we publicly redistribute those fields through the bot, and if so, what attribution and reuse limits apply? Does permission cover public non-commercial use only, or also future ads/monetization? If nflverse cannot grant the underlying rights, could you point me to the relevant rights holder or a data feed whose terms allow this use? We will not use NFL/team logos or imply affiliation.
+
+This request is only a draft. Do not post it publicly or send it to a maintainer without Jimmy's approval.
+
 ## Sources
 
 [1] https://github.com/nflverse/nflverse-data
