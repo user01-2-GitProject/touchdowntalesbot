@@ -70,6 +70,10 @@ test('Telegram /scores command returns team results without exposing a public da
     assert.equal(telegramRequest.body.chat_id, 123);
     assert.match(telegramRequest.body.text, /WAS — recent and upcoming/);
     assert.match(telegramRequest.body.text, /NYG 17–20 WAS/);
+    assert.match(telegramRequest.body.text, /Lee Sharpe/);
+    assert.match(telegramRequest.body.text, /CC BY 4\.0/);
+    assert.match(telegramRequest.body.text, /creativecommons\.org\/licenses\/by\/4\.0/);
+    assert.match(telegramRequest.body.text, /adapted for Touchdown Tales/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -167,6 +171,9 @@ test('generic /scores spotlights tonight’s Monday Night game, then the next Mo
   const tonight = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-28T12:00:00-04:00'));
   assert.match(tonight, /Monday Night Football/);
   assert.match(tonight, /PHI at CHI/);
+  assert.match(tonight, /Lee Sharpe/);
+  assert.match(tonight, /CC BY 4\.0/);
+  assert.match(tonight, /adapted for Touchdown Tales/i);
   assert.doesNotMatch(tonight, /SEA.*WAS/);
 
   const nextWeek = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-29T12:00:00-04:00'));

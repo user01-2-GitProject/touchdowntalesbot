@@ -1,5 +1,7 @@
 const SCHEDULES_URL = 'https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv';
 const SOURCE_LABEL = 'nflverse/nflreadr schedule data';
+const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
+const SOURCE_ATTRIBUTION = `Data: ${SOURCE_LABEL}, maintained by Lee Sharpe. CC BY 4.0 (${LICENSE_URL}). Adapted for Touchdown Tales. Source: ${SCHEDULES_URL}.`;
 const TOUCHDOWN_GIF_URL = 'https://touchdowntalesbot.9hvnht54jk.workers.dev/touchdown-reaction-loop.gif';
 const KV_KEY = 'latest';
 const DISPLAY_FIELDS = [
@@ -183,7 +185,7 @@ function formatMondayNight(snapshot, now = new Date()) {
   }
   const first = games[0];
   lines.push('', `Team view: /scores ${first.away_team} or /scores ${first.home_team}.`);
-  lines.push('', `Source: ${SOURCE_LABEL}. Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
+  lines.push('', `${SOURCE_ATTRIBUTION} Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
   return lines.join('\n');
 }
 
@@ -224,7 +226,7 @@ function formatScores(snapshot, team, now = new Date()) {
     }
   }
   if (!completed.length && !upcoming.length) lines.push('', 'No matching games found in the current schedule.');
-  lines.push('', `Source: ${SOURCE_LABEL}. Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
+  lines.push('', `${SOURCE_ATTRIBUTION} Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
   return lines.join('\n');
 }
 

@@ -24,7 +24,7 @@ Telegram's BotFather profile commands are `/setname`, `/setdescription`, `/setab
 
 ## Apply the profile in BotFather
 
-In Telegram, open `@BotFather`, send each command below, select `@touchdowntalesbot` when prompted, and paste the matching text from the sections below:
+In Telegram, open `@BotFather`, send each command below, select `@touchdowntalesbot` when prompted, and paste the matching text from the sections below.[12]
 
 1. `/setname`
 2. `/setdescription`
@@ -52,25 +52,19 @@ The bot's code accepts these commands; Telegram displays command suggestions/men
 
 Use the original 512×512 JPG draft at `assets/touchdown-tales-avatar-candidate.jpg` with BotFather's `/setuserpic` flow.[12][13] It uses generic football/story imagery and does not use NFL or team marks.
 
-## Telegram-first launch announcement — HOLD
-
-Do not publish until written data-rights clearance is in hand.[2][7]
+## Telegram-first launch announcement — ready after BotFather setup
 
 > Monday Night Football spotlight, NFL schedules, posted final scores, and a touchdown GIF—all in Telegram. Meet Touchdown Tales: https://t.me/touchdowntalesbot. Send /hype for the celebration loop. Independent fan project; not affiliated with the NFL or any team. Scores are posted results, not live play-by-play.
 
-## Public data-rights gate
+## Data license and attribution
 
-- The nflverse-data repository identifies CC BY 4.0, but its license grants only rights the licensor has authority to grant.[1][2]
-- The schedule reference says these records are maintained by Lee Sharpe.[5]
-- nflreadr says NFL data belong to their respective owners and are governed by those owners' terms.[7]
-- These sources do not provide blanket clearance for this bot's public redistribution.[2][7]
-- Before a public launch, get written confirmation from the relevant dataset maintainer/rights holder or switch to a feed whose terms expressly allow this use.[2][7]
+Jimmy chose to resume the Telegram-first launch under the nflverse-data repository's CC BY 4.0 license with attribution. The bot's schedule and score replies now credit the schedule data to Lee Sharpe via nflverse/nflreadr, identify CC BY 4.0 with a license link, link the source release, and state that Touchdown Tales adapts the data. The repository is marked CC BY 4.0; nflreadr's general terms also say NFL data belong to their respective owners and are governed by their terms.[1][2][5][7] This is a launch decision based on the published license, not a legal opinion that resolves every underlying rights question.
 
-### Rights inquiry draft — not sent
+### Optional rights inquiry draft — not sent
 
 > Hello — I’m building a free, general-interest Telegram bot, @touchdowntalesbot, that shows NFL schedules and posted final scores. Its prototype reads schedule/final-score fields from the nflverse schedule release.[5] The bot caches the current season and refreshes periodically. May we publicly redistribute those fields through the bot, and if so, what attribution and reuse limits apply? Does permission cover public non-commercial use only, or also future ads/monetization? If nflverse cannot grant the underlying rights, could you point me to the relevant rights holder or a data feed whose terms allow this use? We will not use NFL/team logos or imply affiliation.
 
-This request is only a draft. Do not post it publicly or send it to a maintainer without Jimmy's approval.
+This request is optional and remains a draft; do not send it unless Jimmy asks.
 
 ## Sources
 
