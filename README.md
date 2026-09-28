@@ -6,7 +6,8 @@ Cloudflare Workers backend for `@touchdowntalesbot`. The current MVP accepts a T
 
 - Public Worker route: `GET /health`; Telegram uses `POST /telegram` with Telegram's secret-token header. Direct HTTP `GET /scores` and `GET /schedule` are intentionally disabled; score data is returned only through Telegram commands.
 - A five-minute Cloudflare Cron Trigger downloads the nflverse game/schedule release and stores the current NFL season in Workers KV. The refresh aborts after 10 seconds by default and rejects responses over 5 MiB.
-- Telegram commands: `/start`, `/help`, `/scores`, `/scores WAS`, `/schedule WAS`. Unqualified `/scores` spotlights today's Monday Night Football game, or the next scheduled Monday-night matchup; add a team code for that team's results and schedule. `/start` and `/help` show the featured matchup's team codes as examples.
+- Telegram commands: `/start`, `/help`, `/scores`, `/scores WAS`, `/schedule WAS`, and `/hype` (sends the original touchdown animation). Unqualified `/scores` spotlights today's Monday Night Football game, or the next scheduled Monday-night matchup; add a team code for that team's results and schedule. `/start` and `/help` show the featured matchup's team codes as examples.
+- Static asset route: `GET /touchdown-reaction-loop.gif` serves the original generic reaction GIF; the avatar draft stays outside the public asset directory.
 - Scores are posted results, not live play-by-play. The source may lag; the bot includes its last-refresh time and attribution.
 - Team stories/fact briefs are not wired in yet.
 
