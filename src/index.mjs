@@ -1,5 +1,8 @@
 const SCHEDULES_URL = 'https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv';
 const SOURCE_LABEL = 'nflverse/nflreadr schedule data';
+const LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
+const SOURCE_ATTRIBUTION = `Data: ${SOURCE_LABEL}, maintained by Lee Sharpe. CC BY 4.0 (${LICENSE_URL}). Adapted for Touchdown Tales. Source: ${SCHEDULES_URL}.`;
+const TOUCHDOWN_GIF_URL = 'https://touchdowntalesbot.9hvnht54jk.workers.dev/touchdown-reaction-loop.gif';
 const KV_KEY = 'latest';
 const DISPLAY_FIELDS = [
   'game_id', 'season', 'game_type', 'week', 'gameday', 'weekday', 'gametime',
@@ -182,7 +185,7 @@ function formatMondayNight(snapshot, now = new Date()) {
   }
   const first = games[0];
   lines.push('', `Team view: /scores ${first.away_team} or /scores ${first.home_team}.`);
-  lines.push('', `Source: ${SOURCE_LABEL}. Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
+  lines.push('', `${SOURCE_ATTRIBUTION} Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
   return lines.join('\n');
 }
 
@@ -191,7 +194,7 @@ function formatHelp(snapshot, now = new Date()) {
   const teamExamples = games.length
     ? `For a team view, try /scores ${games[0].away_team} or /scores ${games[0].home_team}.`
     : 'For a team view, try /scores WAS (replace WAS with any team code).';
-  return `Touchdown Tales spotlights Monday Night Football. Try /scores for the featured matchup. ${teamExamples} Scores are posted results, not live play-by-play.`;
+  return `Touchdown Tales spotlights Monday Night Football. Try /scores for the featured matchup. ${teamExamples} Want a touchdown GIF? Try /hype. Scores are posted results, not live play-by-play.`;
 }
 
 function formatScores(snapshot, team, now = new Date()) {
@@ -223,7 +226,7 @@ function formatScores(snapshot, team, now = new Date()) {
     }
   }
   if (!completed.length && !upcoming.length) lines.push('', 'No matching games found in the current schedule.');
-  lines.push('', `Source: ${SOURCE_LABEL}. Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
+  lines.push('', `${SOURCE_ATTRIBUTION} Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
   return lines.join('\n');
 }
 
@@ -299,6 +302,20 @@ async function sendTelegramMessage(env, chatId, text) {
   if (!response.ok) throw new Error(`Telegram sendMessage failed: HTTP ${response.status}`);
 }
 
+async function sendTelegramAnimation(env, chatId) {
+  if (!env.TELEGRAM_BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN is not configured');
+  const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendAnimation`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      animation: TOUCHDOWN_GIF_URL,
+      caption: 'Touchdown Tales touchdown celebration! Try /scores for the Monday Night spotlight.',
+    }),
+  });
+  if (!response.ok) throw new Error(`Telegram sendAnimation failed: HTTP ${response.status}`);
+}
+
 async function handleTelegram(request, env) {
   if (!env.TELEGRAM_WEBHOOK_SECRET || !env.TELEGRAM_BOT_TOKEN) {
     return jsonResponse({ error: 'Telegram webhook secrets are not configured' }, 503);
@@ -318,7 +335,11 @@ async function handleTelegram(request, env) {
   const text = message?.text?.trim();
   if (!chatId || !text) return jsonResponse({ ok: true, ignored: true });
 
-  const command = text.match(/^\/(start|help|scores|schedule)(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z]{2,3}))?\s*$/i);
+  const command = text.match(/^\/(start|help|scores|schedule|hype)(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z]{2,3}))?\s*$/i);
+  if (command?.[1].toLowerCase() === 'hype') {
+    await sendTelegramAnimation(env, chatId);
+    return jsonResponse({ ok: true });
+  }
   const snapshot = await readSnapshot(env.SCHEDULES);
   let reply;
   if (!command || command[1].toLowerCase() === 'start' || command[1].toLowerCase() === 'help') {

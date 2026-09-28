@@ -70,6 +70,10 @@ test('Telegram /scores command returns team results without exposing a public da
     assert.equal(telegramRequest.body.chat_id, 123);
     assert.match(telegramRequest.body.text, /WAS — recent and upcoming/);
     assert.match(telegramRequest.body.text, /NYG 17–20 WAS/);
+    assert.match(telegramRequest.body.text, /Lee Sharpe/);
+    assert.match(telegramRequest.body.text, /CC BY 4\.0/);
+    assert.match(telegramRequest.body.text, /creativecommons\.org\/licenses\/by\/4\.0/);
+    assert.match(telegramRequest.body.text, /adapted for Touchdown Tales/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -167,6 +171,9 @@ test('generic /scores spotlights tonight’s Monday Night game, then the next Mo
   const tonight = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-28T12:00:00-04:00'));
   assert.match(tonight, /Monday Night Football/);
   assert.match(tonight, /PHI at CHI/);
+  assert.match(tonight, /Lee Sharpe/);
+  assert.match(tonight, /CC BY 4\.0/);
+  assert.match(tonight, /adapted for Touchdown Tales/i);
   assert.doesNotMatch(tonight, /SEA.*WAS/);
 
   const nextWeek = loaded.formatScores(mondaySnapshot, null, new Date('2026-09-29T12:00:00-04:00'));
@@ -194,6 +201,34 @@ test('/start explains the generic Monday Night spotlight and gives its team code
     assert.match(telegramRequest.body.text, /Monday Night Football/);
     assert.match(telegramRequest.body.text, /\/scores PHI/);
     assert.match(telegramRequest.body.text, /\/scores CHI/);
+    assert.match(telegramRequest.body.text, /\/hype/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('/hype sends the hosted original touchdown animation', async () => {
+  const originalFetch = globalThis.fetch;
+  let telegramRequest;
+  globalThis.fetch = async (url, options) => {
+    telegramRequest = { url: String(url), body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request('https://bot.example/telegram', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
+      body: JSON.stringify({ message: { chat: { id: 123 }, text: '/hype' } }),
+    }), {
+      TELEGRAM_WEBHOOK_SECRET: 'test-secret',
+      TELEGRAM_BOT_TOKEN: 'test-token',
+      SCHEDULES: new MemoryKV(),
+    });
+    assert.equal(response.status, 200);
+    assert.match(telegramRequest.url, /api\.telegram\.org\/bottest-token\/sendAnimation$/);
+    assert.equal(telegramRequest.body.chat_id, 123);
+    assert.equal(telegramRequest.body.animation, 'https://touchdowntalesbot.9hvnht54jk.workers.dev/touchdown-reaction-loop.gif');
+    assert.match(telegramRequest.body.caption, /Touchdown Tales/);
   } finally {
     globalThis.fetch = originalFetch;
   }

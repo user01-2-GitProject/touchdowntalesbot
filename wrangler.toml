@@ -10,5 +10,8 @@ id = "08c99d3259bb4d559c584fb41f495da5"
 [triggers]
 crons = ["*/5 * * * *"]
 
+[assets]
+directory = "./assets/public"
+
 [observability]
 enabled = true
