@@ -9,6 +9,16 @@ const DISPLAY_FIELDS = [
   'away_team', 'away_score', 'home_team', 'home_score', 'overtime', 'location', 'stadium',
 ];
 
+// Memoized Intl.DateTimeFormat instances to avoid repeated construction in hot paths.
+// Intl.DateTimeFormat is expensive to create; reusing formatters significantly reduces
+// overhead when formatting many dates (e.g., during schedule parsing and command handling).
+const EASTERN_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const UTC_WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC', weekday: 'long',
+});
+
 function parseCsvRows(input) {
   const rows = [];
   let row = [];
@@ -135,9 +145,7 @@ function formatDate(date) {
 }
 
 function easternDate(date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(date);
+  const parts = EASTERN_DATE_FORMATTER.formatToParts(date);
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
@@ -146,24 +154,45 @@ function mondayGames(games) {
   return games.filter((game) => {
     if (game.weekday) return game.weekday.toLowerCase() === 'monday';
     if (!game.gameday) return false;
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' })
-      .format(new Date(`${game.gameday}T12:00:00Z`)).toLowerCase() === 'monday';
+    return UTC_WEEKDAY_FORMATTER.format(new Date(`${game.gameday}T12:00:00Z`)).toLowerCase() === 'monday';
   });
 }
 
 function selectMondayNightGames(games, now = new Date()) {
   const today = easternDate(now);
   const mondaySchedule = mondayGames(games);
-  const currentDateGames = mondaySchedule.filter((game) => game.gameday === today);
+
+  // Single pass: categorize Monday games into current, upcoming, and completed.
+  // This replaces 5 separate filter/sort passes with one loop and up to two sorts.
+  const currentDateGames = [];
+  const upcomingGames = [];
+  const completedGames = [];
+
+  for (const game of mondaySchedule) {
+    if (game.gameday === today) {
+      currentDateGames.push(game);
+    } else if (game.gameday > today) {
+      upcomingGames.push(game);
+    } else if (game.away_score !== null && game.home_score !== null) {
+      completedGames.push(game);
+    }
+  }
+
   if (currentDateGames.length) return currentDateGames;
 
-  const upcoming = mondaySchedule.filter((game) => game.gameday > today).sort((a, b) => a.gameday.localeCompare(b.gameday));
-  if (upcoming.length) return mondaySchedule.filter((game) => game.gameday === upcoming[0].gameday);
+  if (upcomingGames.length) {
+    upcomingGames.sort((a, b) => a.gameday.localeCompare(b.gameday));
+    const nextDate = upcomingGames[0].gameday;
+    return mondaySchedule.filter((game) => game.gameday === nextDate);
+  }
 
-  const completed = mondaySchedule.filter((game) => game.gameday <= today && game.away_score !== null && game.home_score !== null)
-    .sort((a, b) => b.gameday.localeCompare(a.gameday));
-  if (!completed.length) return [];
-  return mondaySchedule.filter((game) => game.gameday === completed[0].gameday);
+  if (completedGames.length) {
+    completedGames.sort((a, b) => b.gameday.localeCompare(a.gameday));
+    const recentDate = completedGames[0].gameday;
+    return mondaySchedule.filter((game) => game.gameday === recentDate);
+  }
+
+  return [];
 }
 
 function formatMondayNight(snapshot, now = new Date()) {
@@ -202,30 +231,41 @@ function formatScores(snapshot, team, now = new Date()) {
   const games = teamFilter(snapshot.games ?? [], team);
   if (!games) return 'Use a 2–3 letter NFL team code, for example /scores WAS.';
   const today = easternDate(now);
-  const completed = games
-    .filter((game) => game.away_score !== null && game.home_score !== null && game.gameday <= today)
-    .sort((a, b) => `${b.gameday}${String(b.week).padStart(2, '0')}`.localeCompare(`${a.gameday}${String(a.week).padStart(2, '0')}`))
-    .slice(0, 4)
-    .reverse();
-  const upcoming = games
-    .filter((game) => (game.away_score === null || game.home_score === null) && game.gameday >= today)
-    .sort((a, b) => `${a.gameday}${String(a.week).padStart(2, '0')}`.localeCompare(`${b.gameday}${String(b.week).padStart(2, '0')}`))
-    .slice(0, 4);
+
+  // Single pass: categorize into completed and upcoming, then sort each once.
+  // Replaces two separate filter+sort passes with one loop and two sorts.
+  const completed = [];
+  const upcoming = [];
+
+  for (const game of games) {
+    const hasScore = game.away_score !== null && game.home_score !== null;
+    if (hasScore && game.gameday <= today) {
+      completed.push(game);
+    } else if (!hasScore && game.gameday >= today) {
+      upcoming.push(game);
+    }
+  }
+
+  completed.sort((a, b) => `${b.gameday}${String(b.week).padStart(2, '0')}`.localeCompare(`${a.gameday}${String(a.week).padStart(2, '0')}`));
+  const recentCompleted = completed.slice(-4).reverse();
+
+  upcoming.sort((a, b) => `${a.gameday}${String(a.week).padStart(2, '0')}`.localeCompare(`${b.gameday}${String(b.week).padStart(2, '0')}`));
+  const nextUpcoming = upcoming.slice(0, 4);
 
   const lines = [`${team.toUpperCase()} — recent and upcoming`];
-  if (completed.length) {
+  if (recentCompleted.length) {
     lines.push('', 'Final scores:');
-    for (const game of completed) {
+    for (const game of recentCompleted) {
       lines.push(`${formatDate(game.gameday)} · ${game.away_team} ${game.away_score}–${game.home_score} ${game.home_team}`);
     }
   }
-  if (upcoming.length) {
+  if (nextUpcoming.length) {
     lines.push('', 'Upcoming:');
-    for (const game of upcoming) {
+    for (const game of nextUpcoming) {
       lines.push(`${formatDate(game.gameday)} · ${game.away_team} at ${game.home_team}`);
     }
   }
-  if (!completed.length && !upcoming.length) lines.push('', 'No matching games found in the current schedule.');
+  if (!recentCompleted.length && !nextUpcoming.length) lines.push('', 'No matching games found in the current schedule.');
   lines.push('', `${SOURCE_ATTRIBUTION} Last refreshed ${snapshot.fetchedAt ?? 'unknown'} UTC. Scores are posted results, not live play-by-play.`);
   return lines.join('\n');
 }
